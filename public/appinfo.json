@@ -3,7 +3,7 @@
     "version": "1.0.0",
     "vendor": "ADEC",
     "type": "web",
-    "main": "index.html",
+    "main": "https://adectv-corp-631442481775.us-west1.run.app/display?mode=display",
     "title": "TV Corp ADEC",
     "icon": "icon.png",
     "largeIcon": "largeIcon.png",

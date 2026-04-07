@@ -18,6 +18,24 @@ async function startServer() {
   const PLAYLISTS_FILE = path.join(process.cwd(), 'screen_playlists.json');
   let screenPlaylists: Record<string, any> = {};
   
+  // Pairing state
+  const pairingRequests: Record<string, { expires: number, pairedWith?: string }> = {};
+
+  // Generate a random 6-digit code
+  const generatePairingCode = () => {
+    return Math.floor(100000 + Math.random() * 900000).toString();
+  };
+
+  // Cleanup expired pairing codes every minute
+  setInterval(() => {
+    const now = Date.now();
+    Object.keys(pairingRequests).forEach(code => {
+      if (pairingRequests[code].expires < now && !pairingRequests[code].pairedWith) {
+        delete pairingRequests[code];
+      }
+    });
+  }, 60000);
+
   // Load playlists from file on startup
   try {
     if (fs.existsSync(PLAYLISTS_FILE)) {
@@ -84,6 +102,46 @@ async function startServer() {
 
   app.get("/api/news", (req, res) => {
     res.json(newsData);
+  });
+
+  // Pairing Endpoints
+  app.get("/api/pairing/new", (req, res) => {
+    const code = generatePairingCode();
+    pairingRequests[code] = {
+      expires: Date.now() + (1000 * 60 * 10) // 10 minutes
+    };
+    console.log(`[PAIRING] New code generated: ${code}`);
+    res.json({ code, expires: pairingRequests[code].expires });
+  });
+
+  app.get("/api/pairing/status/:code", (req, res) => {
+    const { code } = req.params;
+    const request = pairingRequests[code];
+    
+    if (!request) {
+      return res.status(404).json({ error: "Code not found or expired" });
+    }
+    
+    if (request.pairedWith) {
+      const screenId = request.pairedWith;
+      // Once checked and paired, we can remove the request
+      delete pairingRequests[code];
+      return res.json({ status: "paired", screenId });
+    }
+    
+    res.json({ status: "pending" });
+  });
+
+  app.post("/api/pairing/confirm", (req, res) => {
+    const { code, screenId } = req.body;
+    
+    if (!pairingRequests[code]) {
+      return res.status(404).json({ error: "Invalid or expired code" });
+    }
+    
+    pairingRequests[code].pairedWith = screenId;
+    console.log(`[PAIRING] Code ${code} paired with screen ${screenId}`);
+    res.json({ success: true });
   });
 
   app.get("/api/holyrics", (req, res) => {

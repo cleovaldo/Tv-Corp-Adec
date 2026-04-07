@@ -1,4 +1,4 @@
-import { Monitor, RefreshCw, Power, Settings, Shield, Activity, Wifi, MapPin, Search, X, Plus, CheckCircle2, AlertCircle, ExternalLink } from 'lucide-react';
+import { Monitor, RefreshCw, Power, Settings, Shield, Activity, Wifi, MapPin, Search, X, Plus, CheckCircle2, AlertCircle, ExternalLink, QrCode, Info } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { TVScreen } from '../types';
 import { TV_SCREENS } from '../constants';
@@ -27,8 +27,11 @@ export default function ScreensManagement() {
     return [];
   });
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isPairingModalOpen, setIsPairingModalOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [pairingCodeInput, setPairingCodeInput] = useState('');
+  const [isPairing, setIsPairing] = useState(false);
   
   // New TV Form State
   const [newTV, setNewTV] = useState({
@@ -36,6 +39,17 @@ export default function ScreensManagement() {
     ip: '',
     model: ''
   });
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('pair');
+    if (code) {
+      setPairingCodeInput(code);
+      setIsPairingModalOpen(true);
+      // Clean up URL
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
 
   // Save screens to localStorage whenever they change
   useEffect(() => {
@@ -208,6 +222,52 @@ export default function ScreensManagement() {
     }, 3000);
   };
 
+  const handlePairScreen = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pairingCodeInput.length !== 6) {
+      toast.error('Código Inválido', { description: 'O código deve ter 6 dígitos.' });
+      return;
+    }
+
+    setIsPairing(true);
+    try {
+      const screenId = `s-${Date.now()}`;
+      const response = await fetch('/api/pairing/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: pairingCodeInput, screenId })
+      });
+
+      if (response.ok) {
+        const newScreen: TVScreen = {
+          id: screenId,
+          name: `Nova TV (${pairingCodeInput})`,
+          ip: 'Pendente',
+          model: 'Pareamento Remoto',
+          status: 'online',
+          currentContent: 'Conectado via Código',
+          lastSeen: 'Agora mesmo',
+          latency: 0,
+          cpuUsage: 0,
+          gpuUsage: 0,
+          temperature: 20,
+          isPowerOn: true
+        };
+        setScreens(prev => [...prev, newScreen]);
+        setIsPairingModalOpen(false);
+        setPairingCodeInput('');
+        toast.success('Tela Pareada!', { description: 'A TV foi conectada com sucesso.' });
+      } else {
+        const data = await response.json();
+        toast.error('Erro no Pareamento', { description: data.error || 'Código inválido ou expirado.' });
+      }
+    } catch (err) {
+      toast.error('Erro de Conexão', { description: 'Não foi possível contatar o servidor.' });
+    } finally {
+      setIsPairing(false);
+    }
+  };
+
   const handleDeleteScreen = (id: string, name: string) => {
     setScreens(prev => prev.filter(s => s.id !== id));
     toast.success('Dispositivo removido', {
@@ -238,11 +298,18 @@ export default function ScreensManagement() {
             {isRefreshing ? 'Atualizando...' : 'Atualizar Status'}
           </button>
           <button 
+            onClick={() => setIsPairingModalOpen(true)}
+            className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-md text-sm font-bold shadow-lg shadow-blue-600/10 hover:opacity-90 transition-all"
+          >
+            <QrCode className="w-4 h-4" />
+            Parear Tela (Código)
+          </button>
+          <button 
             onClick={() => setIsModalOpen(true)}
             className="flex items-center gap-2 px-5 py-2.5 bg-[#ffb95f] text-[#472a00] rounded-md text-sm font-bold shadow-lg shadow-[#ffb95f]/10 hover:opacity-90 transition-all"
           >
             <Monitor className="w-4 h-4" />
-            Registrar Nova TV
+            Registrar Manualmente
           </button>
         </div>
       </header>
@@ -526,6 +593,67 @@ export default function ScreensManagement() {
               <AlertCircle className="w-4 h-4 text-[#b7c8e1] shrink-0 mt-0.5" />
               <p className="text-[10px] text-slate-500 leading-relaxed">
                 Certifique-se de que o hardware está ligado e conectado à mesma sub-rede (VLAN 10) para que o diagnóstico automático funcione corretamente.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pairing Modal */}
+      {isPairingModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-[#111c2d] w-full max-w-md rounded-2xl border border-white/10 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="p-6 border-b border-white/5 flex items-center justify-between bg-gradient-to-r from-blue-900/20 to-[#111c2d]">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
+                  <QrCode className="text-blue-400 w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-[#d8e3fb]">Parear Nova Tela</h3>
+                  <p className="text-[10px] text-slate-500 uppercase tracking-widest">Conexão via código de 6 dígitos</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setIsPairingModalOpen(false)}
+                className="p-2 hover:bg-white/5 rounded-full transition-colors"
+              >
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            
+            <form onSubmit={handlePairScreen} className="p-8 space-y-6">
+              <div className="text-center space-y-2">
+                <p className="text-sm text-slate-400">Digite o código exibido na sua TV</p>
+                <input 
+                  type="text" 
+                  maxLength={6}
+                  placeholder="000000" 
+                  value={pairingCodeInput}
+                  onChange={(e) => setPairingCodeInput(e.target.value.replace(/\D/g, ''))}
+                  className="w-full bg-[#081425] border-2 border-white/5 rounded-2xl px-4 py-5 text-4xl font-mono font-black text-center text-blue-400 tracking-[0.5em] outline-none focus:border-blue-500/50 transition-all placeholder:text-slate-800"
+                />
+              </div>
+
+              <button 
+                type="submit"
+                disabled={isPairing || pairingCodeInput.length !== 6}
+                className="w-full py-4 bg-blue-600 text-white font-bold rounded-xl shadow-lg shadow-blue-600/20 hover:bg-blue-500 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isPairing ? (
+                  <RefreshCw className="w-5 h-5 animate-spin" />
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-5 h-5" />
+                    Parear Dispositivo
+                  </>
+                )}
+              </button>
+            </form>
+            
+            <div className="p-4 bg-blue-500/5 border-t border-white/5 flex items-start gap-3">
+              <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+              <p className="text-[10px] text-slate-500 leading-relaxed">
+                O código de pareamento é gerado automaticamente pela TV e expira em 10 minutos por segurança.
               </p>
             </div>
           </div>

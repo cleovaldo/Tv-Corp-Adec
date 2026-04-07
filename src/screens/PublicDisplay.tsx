@@ -4,6 +4,7 @@ import { X, Clock, Calendar, MapPin, Radio, Heart, Users, ChevronRight, ChevronL
 import { GoogleGenAI, Type } from "@google/genai";
 import { TV_SCREENS, PLAYLIST_ITEMS } from '../constants';
 import { TVScreen, PlaylistItem } from '../types';
+import PairingScreen from '../components/PairingScreen';
 
 interface PublicDisplayProps {
   userRole?: string;
@@ -269,50 +270,7 @@ export default function PublicDisplay({ userRole, onExit }: PublicDisplayProps) 
   };
 
   if (!screenId) {
-    return (
-      <div className="fixed inset-0 z-[100] bg-[#081425] text-white flex flex-col items-center justify-center p-8">
-        <div className="max-w-md w-full space-y-8 text-center">
-          <div className="w-20 h-20 bg-[#ffb95f]/10 rounded-3xl mx-auto flex items-center justify-center border border-[#ffb95f]/20">
-            <Monitor className="w-10 h-10 text-[#ffb95f]" />
-          </div>
-          <div>
-            <h1 className="text-4xl font-black tracking-tighter mb-2">Configurar Tela</h1>
-            <p className="text-slate-400">Selecione qual identidade esta tela deve assumir para receber transmissões.</p>
-          </div>
-          
-          <div className="space-y-3 mt-8">
-            {availableScreens.length > 0 ? (
-              availableScreens.map((screen) => (
-                <button
-                  key={screen.id}
-                  onClick={() => selectScreen(screen.id)}
-                  className="w-full p-4 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-[#ffb95f]/50 transition-all flex items-center justify-between group"
-                >
-                  <div className="text-left">
-                    <p className="font-bold text-white group-hover:text-[#ffb95f] transition-colors">{screen.name}</p>
-                    <p className="text-xs text-slate-500">{screen.model} • {screen.ip}</p>
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-slate-600 group-hover:text-[#ffb95f]" />
-                </button>
-              ))
-            ) : (
-              <div className="p-8 rounded-2xl border border-dashed border-white/10 text-slate-500">
-                <Monitor className="w-12 h-12 mx-auto mb-4 opacity-20" />
-                <p className="text-sm font-bold uppercase tracking-widest">Nenhuma tela cadastrada</p>
-                <p className="text-xs mt-2">Cadastre suas TVs no painel de gerenciamento para que elas apareçam aqui.</p>
-              </div>
-            )}
-          </div>
-
-          <button 
-            onClick={onExit}
-            className="text-slate-500 hover:text-white text-sm font-bold uppercase tracking-widest pt-4"
-          >
-            Voltar ao Painel
-          </button>
-        </div>
-      </div>
-    );
+    return <PairingScreen onPaired={selectScreen} />;
   }
 
   const currentItem = playlist[currentIndex];
